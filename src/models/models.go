@@ -37,10 +37,11 @@ type Error struct {
 
 // JWT -> model jwt
 type JWT struct {
-	Success     bool   `json:"success"`
-	AccessToken string `json:"access_token"`
-	ExpiresIn   int64  `json:"expires_in"`
-	TokenType   string `json:"token_type"`
+	Success      bool   `json:"success"`
+	AccessToken  string `json:"access_token"`
+	RefreshToken string `json:"refresh_token,omitempty"`
+	ExpiresIn    int64  `json:"expires_in"`
+	TokenType    string `json:"token_type"`
 } //@name JWT
 
 // User -> model user
@@ -99,22 +100,6 @@ type Categories struct {
 	Items []*Category `json:"items"`
 } //@name Categories
 
-/*func (u *User) UnmarshalBSON(data []byte) error {
-	type Alias User
-	aux := &struct {
-		*Alias `bson:",inline"`
-	}{
-		Alias: (*Alias)(u),
-	}
-	if err := bson.Unmarshal(data, aux); err != nil {
-		return err
-	}
-
-	host := GetHost()
-	u.Avatar = host + u.Avatar
-	return nil
-}*/
-
 // MarshalJSON -> marshal user
 func (u User) MarshalJSON() ([]byte, error) {
 	type Alias User
@@ -136,3 +121,13 @@ func (u User) MarshalJSON() ([]byte, error) {
 		Avatar: avatar,
 	})
 }
+
+type Remind struct {
+} //@name Remind
+
+type Reminds struct {
+	Total   int64     `json:"total"`
+	Page    int64     `json:"page"`
+	PerPage int64     `json:"per_page"`
+	Items   []*Remind `json:"items"`
+} //@name Reminds

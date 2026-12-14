@@ -43,6 +43,7 @@ func Routes() *mux.Router {
 	RC := connectors.RedisConnect()
 	LG := monitoring.SetupLogger()
 	c := controllers.BaseController(MG, RC, LG)
+	auth := &middlewares.Middleware{RC: RC}
 	router := mux.NewRouter()
 
 	apiNotAuth := router.PathPrefix("/api/v1").Subrouter()
@@ -54,9 +55,10 @@ func Routes() *mux.Router {
 	userNotAuth.HandleFunc("/forgot", c.UserForgotEndpoint).Methods("POST")
 	userNotAuth.HandleFunc("/check", c.UserCheckByEmailEndpoint).Methods("POST")
 	userNotAuth.HandleFunc("/otp", c.User2FAVerifyEndpoint).Methods("POST")
+	userNotAuth.HandleFunc("/refresh", c.UserRefreshTokenEndpoint).Methods("POST")
 
 	api := router.PathPrefix("/api/v1").Subrouter()
-	api.Use(middlewares.IsAuthorized)
+	api.Use(auth.IsAuthorized)
 
 	api.HandleFunc("/send/request", c.SendRequestEndpoint).Methods("POST")
 	users := api.PathPrefix("/users").Subrouter()
@@ -65,6 +67,7 @@ func Routes() *mux.Router {
 	users.HandleFunc("/profile", c.UserProfileDeleteEndpoint).Methods("DELETE")
 	users.HandleFunc("/password", c.UserPasswordUpdateEndpoint).Methods("PUT")
 	users.HandleFunc("/tfa", c.User2FAEnableEndpoint).Methods("PUT")
+	users.HandleFunc("/logout", c.UserLogoutEndpoint).Methods("POST")
 
 	notes := api.PathPrefix("/notes").Subrouter()
 	notes.HandleFunc("", c.NoteListEndpoint).Methods("GET")

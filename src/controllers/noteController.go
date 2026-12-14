@@ -31,13 +31,13 @@ import (
 // @Failure      404  {object}  models.UniversalDTO "error"
 // @Failure      500  {object}  models.UniversalDTO "error"
 // @Security BearerAuth
-// @Router       /notes [put]
+// @Router       /notes [get]
 func (c Controller) NoteListEndpoint(response http.ResponseWriter, request *http.Request) {
 	var errors models.Error
 	var notes []*models.Note
 	var noteList models.Notes
 	var pipeline []bson.D
-	userID, err := helpers.GetUserID()
+	userID, err := helpers.GetUserID(request.Context())
 	if err != nil {
 		errors.Code = 295
 		errors.Message = err.Error()
@@ -152,7 +152,7 @@ func (c Controller) NoteReadEndpoint(response http.ResponseWriter, request *http
 	var errors models.Error
 	param := mux.Vars(request)
 	id, _ := primitive.ObjectIDFromHex(param["id"])
-	uid, err := helpers.GetUserID()
+	uid, err := helpers.GetUserID(request.Context())
 	if err != nil {
 		errors.Code = 302
 		errors.Message = err.Error()
@@ -202,7 +202,7 @@ func (c Controller) NoteCreateEndpoint(response http.ResponseWriter, request *ht
 	note := request.PostFormValue("note")
 	status := request.PostFormValue("status")
 	categoryID := request.PostFormValue("category_id")
-	uid, err := helpers.GetUserID()
+	uid, err := helpers.GetUserID(request.Context())
 	if err != nil {
 		errors.Code = 280
 		errors.Message = err.Error()
@@ -294,7 +294,7 @@ func (c Controller) NoteUpdateEndpoint(response http.ResponseWriter, request *ht
 		return
 	}
 
-	uid, err := helpers.GetUserID()
+	uid, err := helpers.GetUserID(request.Context())
 	if err != nil {
 		errors.Code = 610
 		errors.Message = err.Error()
@@ -354,7 +354,7 @@ func (c Controller) NoteDeleteEndpoint(response http.ResponseWriter, request *ht
 		middlewares.ErrorResponse(errors, response)
 		return
 	}
-	userID, err := helpers.GetUserID()
+	userID, err := helpers.GetUserID(request.Context())
 	if err != nil {
 		errors.Code = 330
 		errors.Message = err.Error()
@@ -390,7 +390,7 @@ func (c Controller) NoteSearchEndpoint(response http.ResponseWriter, request *ht
 	var notes []*models.Note
 	var pipeline []bson.M
 	q := request.URL.Query().Get("q")
-	userID, err := helpers.GetUserID()
+	userID, err := helpers.GetUserID(request.Context())
 	if err != nil {
 		errors.Code = 295
 		errors.Message = err.Error()
@@ -439,7 +439,7 @@ func (c Controller) NoteFavoriteEndpoint(response http.ResponseWriter, request *
 	var errors models.Error
 	param := mux.Vars(request)
 	id, _ := primitive.ObjectIDFromHex(param["id"])
-	uid, err := helpers.GetUserID()
+	uid, err := helpers.GetUserID(request.Context())
 	if err != nil {
 		errors.Code = 301
 		errors.Message = err.Error()

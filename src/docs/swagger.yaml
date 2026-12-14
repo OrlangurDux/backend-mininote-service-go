@@ -37,6 +37,8 @@ definitions:
         type: string
       expires_in:
         type: integer
+      refresh_token:
+        type: string
       success:
         type: boolean
       token_type:
@@ -304,6 +306,52 @@ paths:
       tags:
       - Categories
   /notes:
+    get:
+      consumes:
+      - application/x-www-form-urlencoded
+      description: View notes list
+      parameters:
+      - description: Number page
+        in: query
+        name: page
+        type: string
+      - description: Number per page
+        in: query
+        name: per_page
+        type: string
+      - description: Favorite notes
+        in: query
+        name: favorite
+        type: boolean
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Note items list
+          schema:
+            allOf:
+            - $ref: '#/definitions/UniversalDTO'
+            - properties:
+                data:
+                  $ref: '#/definitions/Notes'
+              type: object
+        "400":
+          description: error
+          schema:
+            $ref: '#/definitions/UniversalDTO'
+        "404":
+          description: error
+          schema:
+            $ref: '#/definitions/UniversalDTO'
+        "500":
+          description: error
+          schema:
+            $ref: '#/definitions/UniversalDTO'
+      security:
+      - BearerAuth: []
+      summary: Notes list
+      tags:
+      - Note
     post:
       consumes:
       - application/x-www-form-urlencoded
@@ -354,52 +402,6 @@ paths:
       security:
       - BearerAuth: []
       summary: Note record
-      tags:
-      - Note
-    put:
-      consumes:
-      - application/x-www-form-urlencoded
-      description: View notes list
-      parameters:
-      - description: Number page
-        in: query
-        name: page
-        type: string
-      - description: Number per page
-        in: query
-        name: per_page
-        type: string
-      - description: Favorite notes
-        in: query
-        name: favorite
-        type: boolean
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: Note items list
-          schema:
-            allOf:
-            - $ref: '#/definitions/UniversalDTO'
-            - properties:
-                data:
-                  $ref: '#/definitions/Notes'
-              type: object
-        "400":
-          description: error
-          schema:
-            $ref: '#/definitions/UniversalDTO'
-        "404":
-          description: error
-          schema:
-            $ref: '#/definitions/UniversalDTO'
-        "500":
-          description: error
-          schema:
-            $ref: '#/definitions/UniversalDTO'
-      security:
-      - BearerAuth: []
-      summary: Notes list
       tags:
       - Note
   /notes/{id}:
@@ -739,6 +741,38 @@ paths:
       summary: Login user account
       tags:
       - User
+  /users/logout:
+    post:
+      consumes:
+      - application/x-www-form-urlencoded
+      description: User logout by system and mark token as revoked
+      parameters:
+      - description: Refresh Token
+        in: formData
+        name: refresh_token
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: ok
+          schema:
+            $ref: '#/definitions/UniversalDTO'
+        "400":
+          description: error
+          schema:
+            $ref: '#/definitions/UniversalDTO'
+        "404":
+          description: error
+          schema:
+            $ref: '#/definitions/UniversalDTO'
+        "500":
+          description: error
+          schema:
+            $ref: '#/definitions/UniversalDTO'
+      summary: User logout
+      tags:
+      - User
   /users/otp:
     post:
       consumes:
@@ -902,6 +936,38 @@ paths:
       security:
       - BearerAuth: []
       summary: User update
+      tags:
+      - User
+  /users/refresh:
+    post:
+      consumes:
+      - application/x-www-form-urlencoded
+      description: Get new user token by refresh token
+      parameters:
+      - description: Refresh Token
+        in: formData
+        name: refresh_token
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: ok
+          schema:
+            $ref: '#/definitions/UniversalDTO'
+        "400":
+          description: error
+          schema:
+            $ref: '#/definitions/UniversalDTO'
+        "404":
+          description: error
+          schema:
+            $ref: '#/definitions/UniversalDTO'
+        "500":
+          description: error
+          schema:
+            $ref: '#/definitions/UniversalDTO'
+      summary: User refresh token
       tags:
       - User
   /users/register:

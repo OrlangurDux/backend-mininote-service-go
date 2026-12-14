@@ -44,7 +44,7 @@ func (c Controller) CategoryCreateEndpoint(response http.ResponseWriter, request
 	sort := request.FormValue("sort")
 
 	category.ID = primitive.NewObjectID()
-	category.UserID, err = helpers.GetUserID()
+	category.UserID, err = helpers.GetUserID(request.Context())
 	if err != nil {
 		errors.Code = 475
 		errors.Message = err.Error()
@@ -111,7 +111,7 @@ func (c Controller) CategoryReadEndpoint(response http.ResponseWriter, request *
 		middlewares.ErrorResponse(errors, response)
 		return
 	}
-	userID, err := helpers.GetUserID()
+	userID, err := helpers.GetUserID(request.Context())
 	if err != nil {
 		errors.Code = 590
 		errors.Message = err.Error()
@@ -169,7 +169,7 @@ func (c Controller) CategoryUpdateEndpoint(response http.ResponseWriter, request
 		middlewares.ErrorResponse(errors, response)
 		return
 	}
-	uid, err := helpers.GetUserID()
+	uid, err := helpers.GetUserID(request.Context())
 	if err != nil {
 		errors.Code = 532
 		errors.Message = err.Error()
@@ -238,7 +238,7 @@ func (c Controller) CategoryDeleteEndpoint(response http.ResponseWriter, request
 		return
 	}
 
-	uid, err := helpers.GetUserID()
+	uid, err := helpers.GetUserID(request.Context())
 	if err != nil {
 		errors.Code = 532
 		errors.Message = err.Error()
@@ -274,7 +274,7 @@ func (c Controller) CategoryListEndpoint(response http.ResponseWriter, request *
 	var categories models.Categories
 	var category []*models.Category
 	collection := c.MG.Database("notes").Collection("categories")
-	userID, _ := helpers.GetUserID()
+	userID, _ := helpers.GetUserID(request.Context())
 	filter := bson.M{"user_id": userID}
 	items, err := collection.Find(context.TODO(), filter)
 	if err != nil {

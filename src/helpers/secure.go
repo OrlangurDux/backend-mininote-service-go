@@ -1,6 +1,7 @@
 package helpers
 
 import (
+	"context"
 	"crypto/md5"
 	"errors"
 	"fmt"
@@ -12,14 +13,18 @@ import (
 )
 
 // GetUserID -> return convert object id
-func GetUserID() (primitive.ObjectID, error) {
-	if middlewares.ParseJwt["user"] != nil {
-		userObject := middlewares.ParseJwt["user"].(map[string]interface{})
-		userID, err := primitive.ObjectIDFromHex(userObject["id"].(string))
-		return userID, err
+func GetUserID(ctx context.Context) (primitive.ObjectID, error) {
+	claims, ok := middlewares.GetJWTClaims(ctx)
+	if !ok || claims["user"] == nil {
+		return primitive.ObjectID{}, errors.New("in JWT token not section 'user'")
 	}
-	err := errors.New("in JWT token not section 'user'")
-	return primitive.ObjectID{}, err
+
+	userObject, ok := claims["user"].(map[string]interface{})
+	if !ok {
+		return primitive.ObjectID{}, errors.New("invalid user object format")
+	}
+	userID, err := primitive.ObjectIDFromHex(userObject["id"].(string))
+	return userID, err
 }
 
 // RandomString -> generate random string

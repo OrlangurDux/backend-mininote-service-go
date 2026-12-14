@@ -1,6 +1,7 @@
 package helpers
 
 import (
+	"context"
 	"errors"
 	"io"
 	"log"
@@ -21,7 +22,7 @@ var allowedTypes = map[string]bool{
 }
 
 // UploadAvatar -> upload avatar for user
-func UploadAvatar(file multipart.File, handler *multipart.FileHeader) (string, error) {
+func UploadAvatar(file multipart.File, handler *multipart.FileHeader, ctx context.Context) (string, error) {
 	execDir, _ := os.Getwd()
 	avatarDir := middlewares.DotEnvVariable("AVATAR_DIR", "/uploaded/avatars/")
 	pathAvatarDir := execDir + avatarDir
@@ -45,7 +46,7 @@ func UploadAvatar(file multipart.File, handler *multipart.FileHeader) (string, e
 			return "", err
 		}
 	}
-	userID, err := GetUserID()
+	userID, err := GetUserID(ctx)
 	if err != nil {
 		return "", err
 	}

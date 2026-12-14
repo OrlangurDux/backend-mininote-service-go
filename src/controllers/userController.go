@@ -161,7 +161,7 @@ func (c Controller) UserLoginEndpoint(response http.ResponseWriter, request *htt
 		middlewares.SuccessResponseJwt(jwt, response)
 	} else {
 
-		jwt, err := middlewares.GenerateJWT(user)
+		jwt, err := middlewares.GenerateJWT(request.Context(), c.RC, user)
 		if err != nil {
 			errors.Code = 60
 			errors.Message = err.Error()
@@ -181,6 +181,139 @@ func (c Controller) UserLoginEndpoint(response http.ResponseWriter, request *htt
 		c.logger.WithFields(logrus.Fields{"user": user}).Info("User authorization")
 		middlewares.SuccessResponseJwt(jwt, response)
 	}
+}
+
+// UserLogoutEndpoint godoc
+// @Summary User logout
+// @Description User logout by system and mark token as revoked
+// @Tags User
+// @Accept x-www-form-urlencoded
+// @Produce json
+// @Param 		 refresh_token   formData   string  false  "Refresh Token"
+// @Success      200  {object}  models.UniversalDTO "ok"
+// @Failure      400  {object}  models.UniversalDTO "error"
+// @Failure      404  {object}  models.UniversalDTO "error"
+// @Failure      500  {object}  models.UniversalDTO "error"
+// @Router       /users/logout [post]
+func (c Controller) UserLogoutEndpoint(response http.ResponseWriter, request *http.Request) {
+	var errors models.Error
+
+	err := request.ParseForm()
+
+	if err != nil {
+		errors.Code = 61
+		errors.Message = "Refresh token required" //err.Error()
+		middlewares.ErrorResponse(errors, response)
+		return
+	}
+	refreshToken := request.PostFormValue("refresh_token")
+
+	if refreshToken != "" {
+		c.RC.Del(request.Context(), "refresh:"+refreshToken)
+	} else {
+		errors.Code = 62
+		errors.Message = "Refresh token required"
+		middlewares.ErrorResponse(errors, response)
+		return
+	}
+
+	if claims, ok := middlewares.GetJWTClaims(request.Context()); ok {
+		jti, _ := claims["jti"].(string)
+		expFloat, _ := claims["exp"].(float64)
+		ttl := time.Until(time.Unix(int64(expFloat), 0))
+
+		if jti != "" && ttl > 0 {
+			c.RC.Set(request.Context(), "blacklist:"+jti, "revoked", ttl)
+		} else {
+			errors.Code = 63
+			errors.Message = "Invalid token"
+			middlewares.ErrorResponse(errors, response)
+			return
+		}
+	} else {
+		errors.Code = 64
+		errors.Message = "Invalid token"
+		middlewares.ErrorResponse(errors, response)
+		return
+	}
+
+	middlewares.SuccessResponse("User logout", response)
+}
+
+// UserRefreshTokenEndpoint godoc
+// @Summary User refresh token
+// @Description Get new user token by refresh token
+// @Tags User
+// @Accept x-www-form-urlencoded
+// @Produce json
+// @Param 		 refresh_token   formData   string  false  "Refresh Token"
+// @Success      200  {object}  models.UniversalDTO "ok"
+// @Failure      400  {object}  models.UniversalDTO "error"
+// @Failure      404  {object}  models.UniversalDTO "error"
+// @Failure      500  {object}  models.UniversalDTO "error"
+// @Router       /users/refresh [post]
+func (c Controller) UserRefreshTokenEndpoint(response http.ResponseWriter, request *http.Request) {
+	var user models.User
+	var errors models.Error
+
+	err := request.ParseForm()
+
+	if err != nil {
+		errors.Code = 88
+		errors.Message = "Refresh token required" //err.Error()
+		middlewares.ErrorResponse(errors, response)
+		return
+	}
+
+	refreshToken := request.PostFormValue("refresh_token")
+
+	if refreshToken == "" {
+		errors.Code = 88
+		errors.Message = "Refresh token required" //err.Error()
+		middlewares.ErrorResponse(errors, response)
+		return
+	}
+
+	key := "refresh:" + refreshToken
+	userID, err := c.RC.Get(request.Context(), key).Result()
+	if err != nil {
+		errors.Code = 89
+		errors.Message = "Invalid or expired refresh token" //err.Error()
+		middlewares.ErrorResponse(errors, response)
+		return
+	}
+	userIDHex, _ := primitive.ObjectIDFromHex(userID)
+	c.RC.Del(request.Context(), key)
+
+	//Вызываем пользователя из MongoDB по userIDHex и потом GenerateJWT
+	collection := c.MG.Database("notes").Collection("users")
+	filter := bson.M{"_id": userIDHex, "active": true}
+	err = collection.FindOne(context.TODO(), filter).Decode(&user)
+	if err != nil {
+		errors.Code = 81
+		errors.Message = err.Error()
+		middlewares.ErrorResponse(errors, response)
+		return
+	}
+	jwt, err := middlewares.GenerateJWT(request.Context(), c.RC, user)
+	if err != nil {
+		errors.Code = 82
+		errors.Message = err.Error()
+		middlewares.ErrorResponse(errors, response)
+		return
+	}
+
+	update := bson.M{"$set": bson.M{"authorized_at": time.Now()}}
+	_, err = collection.UpdateByID(context.TODO(), user.ID, update)
+
+	if err != nil {
+		errors.Code = 86
+		errors.Message = err.Error()
+		middlewares.ErrorResponse(errors, response)
+		return
+	}
+	c.logger.WithFields(logrus.Fields{"user": user}).Info("User authorization with refresh token")
+	middlewares.SuccessResponseJwt(jwt, response)
 }
 
 // UserForgotEndpoint godoc
@@ -224,7 +357,7 @@ func (c Controller) UserForgotEndpoint(response http.ResponseWriter, request *ht
 			return
 		}
 		hash := fmt.Sprintf("%x", md5.Sum([]byte(newPassword)))
-		update := bson.M{"$set": bson.M{"password": hash, "restore_token": ""}}
+		update := bson.M{"$set": bson.M{"password": hash, "restore_token": "", "is_2fa": false}}
 		_, err = collection.UpdateByID(context.TODO(), user.ID, update)
 		if err != nil {
 			errors.Code = 74
@@ -266,7 +399,7 @@ func (c Controller) UserForgotEndpoint(response http.ResponseWriter, request *ht
 		}
 		responseMessage = "Restore Token send to email address"
 	} else {
-		errors.Code = 77
+		errors.Code = 72
 		errors.Message = "Fields not be empty"
 		middlewares.ErrorResponse(errors, response)
 		return
@@ -347,9 +480,9 @@ func (c Controller) UserCheckByEmailEndpoint(response http.ResponseWriter, reque
 func (c Controller) UserProfileReadEndpoint(response http.ResponseWriter, request *http.Request) {
 	var user models.User
 	var errors models.Error
-	userID, err := helpers.GetUserID()
+	userID, err := helpers.GetUserID(request.Context())
 	if err != nil {
-		errors.Code = 78
+		errors.Code = 79
 		errors.Message = err.Error()
 		middlewares.ErrorResponse(errors, response)
 		return
@@ -391,7 +524,7 @@ func (c Controller) UserProfileUpdateEndpoint(response http.ResponseWriter, requ
 		middlewares.ErrorResponse(errors, response)
 		return
 	}
-	userID, err := helpers.GetUserID()
+	userID, err := helpers.GetUserID(request.Context())
 	if err != nil {
 		errors.Code = 90
 		errors.Message = err.Error()
@@ -402,14 +535,14 @@ func (c Controller) UserProfileUpdateEndpoint(response http.ResponseWriter, requ
 	filter := bson.M{"_id": userID, "active": true}
 	err = collection.FindOne(context.TODO(), filter).Decode(&user)
 	if err != nil {
-		errors.Code = 80
+		errors.Code = 83
 		errors.Message = err.Error()
 		middlewares.ErrorResponse(errors, response)
 		return
 	}
 	avatar, handler, err := request.FormFile("avatar")
 	if err == nil {
-		path, err := helpers.UploadAvatar(avatar, handler)
+		path, err := helpers.UploadAvatar(avatar, handler, request.Context())
 		defer func() {
 			if err := avatar.Close(); err != nil {
 				errors.Code = 84
@@ -463,7 +596,7 @@ func (c Controller) UserProfileUpdateEndpoint(response http.ResponseWriter, requ
 // @Router       /users/profile [delete]
 func (c Controller) UserProfileDeleteEndpoint(response http.ResponseWriter, request *http.Request) {
 	var errors models.Error
-	userID, err := helpers.GetUserID()
+	userID, err := helpers.GetUserID(request.Context())
 	if err != nil {
 		errors.Code = 120
 		errors.Message = err.Error()
@@ -531,7 +664,7 @@ func (c Controller) UserPasswordUpdateEndpoint(response http.ResponseWriter, req
 		return
 	}
 
-	userID, err := helpers.GetUserID()
+	userID, err := helpers.GetUserID(request.Context())
 	if err != nil {
 		errors.Code = 140
 		errors.Message = err.Error()
@@ -576,7 +709,7 @@ func (c Controller) User2FAEnableEndpoint(response http.ResponseWriter, request 
 		return
 	}
 
-	userID, err := helpers.GetUserID()
+	userID, err := helpers.GetUserID(request.Context())
 	if err != nil {
 		errors.Code = 154
 		errors.Message = err.Error()
@@ -680,7 +813,7 @@ func (c Controller) User2FAVerifyEndpoint(response http.ResponseWriter, request 
 		return
 	}
 	if totp.Validate(code, user.SecretOTP) {
-		jwt, err := middlewares.GenerateJWT(user)
+		jwt, err := middlewares.GenerateJWT(request.Context(), c.RC, user)
 		if err != nil {
 			errors.Code = 176
 			errors.Message = err.Error()

@@ -67,6 +67,33 @@ func TestUserLoginEndpoint(t *testing.T) {
 	}
 }
 
+func TestUserRefreshTokenEndpoint(t *testing.T) {
+	jwt, err := getJWTToken()
+	if err != nil {
+		t.Error(err)
+	}
+
+	body := url.Values{}
+	body.Set("refresh_token", jwt.RefreshToken)
+	req, err := http.NewRequest("POST", "/api/v1/users/refresh", strings.NewReader(body.Encode()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Add("Content-Type", "application/x-www-form-urlencoded")
+	req.Header.Add("Content-Length", strconv.Itoa(len(body.Encode())))
+	rr := httptest.NewRecorder()
+	client := routes.Routes()
+	client.ServeHTTP(rr, req)
+	if status := rr.Code; status != http.StatusOK {
+		t.Errorf("handler returned wrong status code: got %v want %v",
+			status, http.StatusOK)
+	}
+	if !strings.Contains(rr.Body.String(), "success") {
+		t.Errorf("handler returned unexpected body: got %v",
+			rr.Body.String())
+	}
+}
+
 func TestUserForgotEndpoint(t *testing.T) {
 	var object interface{}
 	body := url.Values{}
@@ -142,40 +169,18 @@ func TestUserCheckByEmailEndpoint(t *testing.T) {
 }
 
 func TestUserProfileReadEndpoint(t *testing.T) {
-	var token models.JWT
-	body := url.Values{}
-	body.Set("email", email)
-	body.Set("password", password)
-	req, err := http.NewRequest("POST", "/api/v1/users/login", strings.NewReader(body.Encode()))
+	jwt, err := getJWTToken()
+	if err != nil {
+		t.Error(err)
+	}
+
+	req, err := http.NewRequest("GET", "/api/v1/users/profile", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	req.Header.Add("Content-Type", "application/x-www-form-urlencoded")
-	req.Header.Add("Content-Length", strconv.Itoa(len(body.Encode())))
+	req.Header.Add("Authorization", "Bearer "+jwt.AccessToken)
 	rr := httptest.NewRecorder()
 	client := routes.Routes()
-	client.ServeHTTP(rr, req)
-	if status := rr.Code; status != http.StatusOK {
-		t.Errorf("handler returned wrong status code: got %v want %v",
-			status, http.StatusOK)
-	}
-	err = json.NewDecoder(rr.Body).Decode(&token)
-	if err != nil {
-		t.Errorf("error decode response: got %v",
-			rr.Body.String())
-	}
-	if !token.Success {
-		t.Errorf("handler returned unexpected body: got %v",
-			rr.Body.String())
-	}
-	jwt := token.AccessToken
-
-	req, err = http.NewRequest("GET", "/api/v1/users/profile", nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	req.Header.Add("Authorization", "Bearer "+jwt)
-	rr = httptest.NewRecorder()
 	client.ServeHTTP(rr, req)
 
 	if status := rr.Code; status != http.StatusOK {
@@ -217,7 +222,7 @@ func TestUserProfileUpdateEndpoint(t *testing.T) {
 		t.Fatal(err)
 	}
 	req.Header.Add("Content-Type", writer.FormDataContentType())
-	req.Header.Add("Authorization", "Bearer "+jwt)
+	req.Header.Add("Authorization", "Bearer "+jwt.AccessToken)
 	rr := httptest.NewRecorder()
 	client := routes.Routes()
 	client.ServeHTTP(rr, req)
@@ -250,7 +255,7 @@ func TestUserPasswordUpdateEndpoint(t *testing.T) {
 	//req.Header.Add("Content-Type", writer.FormDataContentType())
 	req.Header.Add("Content-Type", "application/x-www-form-urlencoded")
 	req.Header.Add("Content-Length", strconv.Itoa(len(update.Encode())))
-	req.Header.Add("Authorization", "Bearer "+jwt)
+	req.Header.Add("Authorization", "Bearer "+jwt.AccessToken)
 	rr := httptest.NewRecorder()
 	client := routes.Routes()
 	client.ServeHTTP(rr, req)
@@ -282,7 +287,7 @@ func TestCategoryCreateEndpoint(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	req.Header.Add("Authorization", "Bearer "+jwt)
+	req.Header.Add("Authorization", "Bearer "+jwt.AccessToken)
 	req.Header.Add("Content-Type", "application/x-www-form-urlencoded")
 	req.Header.Add("Content-Length", strconv.Itoa(len(body.Encode())))
 	rr := httptest.NewRecorder()
@@ -317,7 +322,7 @@ func TestCategoryUpdateEndpoint(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	req.Header.Add("Authorization", "Bearer "+jwt)
+	req.Header.Add("Authorization", "Bearer "+jwt.AccessToken)
 	req.Header.Add("Content-Type", "application/x-www-form-urlencoded")
 	req.Header.Add("Content-Length", strconv.Itoa(len(body.Encode())))
 	rr := httptest.NewRecorder()
@@ -347,7 +352,7 @@ func TestCategoryReadEndpoint(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	req.Header.Add("Authorization", "Bearer "+jwt)
+	req.Header.Add("Authorization", "Bearer "+jwt.AccessToken)
 	rr := httptest.NewRecorder()
 	client := routes.Routes()
 	client.ServeHTTP(rr, req)
@@ -375,7 +380,7 @@ func TestCategoryListEndpoint(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	req.Header.Add("Authorization", "Bearer "+jwt)
+	req.Header.Add("Authorization", "Bearer "+jwt.AccessToken)
 	rr := httptest.NewRecorder()
 	client := routes.Routes()
 	client.ServeHTTP(rr, req)
@@ -403,7 +408,7 @@ func TestCategoryDeleteEndpoint(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	req.Header.Add("Authorization", "Bearer "+jwt)
+	req.Header.Add("Authorization", "Bearer "+jwt.AccessToken)
 	rr := httptest.NewRecorder()
 	client := routes.Routes()
 	client.ServeHTTP(rr, req)
@@ -435,7 +440,7 @@ func TestNoteCreateEndpoint(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	req.Header.Add("Authorization", "Bearer "+jwt)
+	req.Header.Add("Authorization", "Bearer "+jwt.AccessToken)
 	req.Header.Add("Content-Type", "application/x-www-form-urlencoded")
 	req.Header.Add("Content-Length", strconv.Itoa(len(body.Encode())))
 	rr := httptest.NewRecorder()
@@ -471,7 +476,7 @@ func TestNoteUpdateEndpoint(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	req.Header.Add("Authorization", "Bearer "+jwt)
+	req.Header.Add("Authorization", "Bearer "+jwt.AccessToken)
 	req.Header.Add("Content-Type", "application/x-www-form-urlencoded")
 	req.Header.Add("Content-Length", strconv.Itoa(len(body.Encode())))
 	rr := httptest.NewRecorder()
@@ -501,7 +506,7 @@ func TestNoteFavoriteEndpoint(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	req.Header.Add("Authorization", "Bearer "+jwt)
+	req.Header.Add("Authorization", "Bearer "+jwt.AccessToken)
 	rr := httptest.NewRecorder()
 	client := routes.Routes()
 	client.ServeHTTP(rr, req)
@@ -529,7 +534,7 @@ func TestNoteReadEndpoint(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	req.Header.Add("Authorization", "Bearer "+jwt)
+	req.Header.Add("Authorization", "Bearer "+jwt.AccessToken)
 	rr := httptest.NewRecorder()
 	client := routes.Routes()
 	client.ServeHTTP(rr, req)
@@ -557,7 +562,7 @@ func TestNoteListEndpoint(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	req.Header.Add("Authorization", "Bearer "+jwt)
+	req.Header.Add("Authorization", "Bearer "+jwt.AccessToken)
 	rr := httptest.NewRecorder()
 	client := routes.Routes()
 	client.ServeHTTP(rr, req)
@@ -585,7 +590,7 @@ func TestNoteDeleteEndpoint(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	req.Header.Add("Authorization", "Bearer "+jwt)
+	req.Header.Add("Authorization", "Bearer "+jwt.AccessToken)
 	rr := httptest.NewRecorder()
 	client := routes.Routes()
 	client.ServeHTTP(rr, req)
@@ -604,39 +609,17 @@ func TestNoteDeleteEndpoint(t *testing.T) {
 }
 
 func TestUserProfileDeleteEndpoint(t *testing.T) {
-	var token models.JWT
-	body := url.Values{}
-	body.Set("email", email)
-	body.Set("password", password)
-	req, err := http.NewRequest("POST", "/api/v1/users/login", strings.NewReader(body.Encode()))
+	jwt, err := getJWTToken()
+	if err != nil {
+		t.Error(err)
+	}
+	req, err := http.NewRequest("DELETE", "/api/v1/users/profile", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	req.Header.Add("Content-Type", "application/x-www-form-urlencoded")
-	req.Header.Add("Content-Length", strconv.Itoa(len(body.Encode())))
 	rr := httptest.NewRecorder()
+	req.Header.Add("Authorization", "Bearer "+jwt.AccessToken)
 	client := routes.Routes()
-	client.ServeHTTP(rr, req)
-	if status := rr.Code; status != http.StatusOK {
-		t.Errorf("handler returned wrong status code: got %v want %v",
-			status, http.StatusOK)
-	}
-	err = json.NewDecoder(rr.Body).Decode(&token)
-	if err != nil {
-		t.Errorf("error decode response: got %v",
-			rr.Body.String())
-	}
-	if !token.Success {
-		t.Errorf("handler returned unexpected body: got %v",
-			rr.Body.String())
-	}
-	jwt := token.AccessToken
-	req, err = http.NewRequest("DELETE", "/api/v1/users/profile", nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	rr = httptest.NewRecorder()
-	req.Header.Add("Authorization", "Bearer "+jwt)
 	client.ServeHTTP(rr, req)
 	if status := rr.Code; status != http.StatusOK {
 		t.Errorf("handler returned wrong status code: got %v want %v",
@@ -648,14 +631,14 @@ func TestUserProfileDeleteEndpoint(t *testing.T) {
 	}
 }
 
-func getJWTToken() (string, error) {
+func getJWTToken() (models.JWT, error) {
 	var token models.JWT
 	body := url.Values{}
 	body.Set("email", email)
 	body.Set("password", password)
 	req, err := http.NewRequest("POST", "/api/v1/users/login", strings.NewReader(body.Encode()))
 	if err != nil {
-		return "", err
+		return models.JWT{}, err
 	}
 	req.Header.Add("Content-Type", "application/x-www-form-urlencoded")
 	req.Header.Add("Content-Length", strconv.Itoa(len(body.Encode())))
@@ -666,21 +649,22 @@ func getJWTToken() (string, error) {
 		sErr := fmt.Sprintf("handler returned wrong status code: got %v want %v",
 			status, http.StatusOK)
 		err = errors.New(sErr)
-		return "", err
+		return models.JWT{}, err
 	}
 	err = json.NewDecoder(rr.Body).Decode(&token)
 	if err != nil {
 		sErr := fmt.Sprintf("error decode response: got %v",
 			rr.Body.String())
 		err = errors.New(sErr)
-		return "", err
+		return models.JWT{}, err
 	}
 	if !token.Success {
 		sErr := fmt.Sprintf("handler returned unexpected body: got %v",
 			rr.Body.String())
 		err = errors.New(sErr)
-		return "", err
+		return models.JWT{}, err
 	}
-	jwt := token.AccessToken
-	return jwt, nil
+	//jwt := token.AccessToken
+	//return jwt, nil
+	return token, nil
 }
