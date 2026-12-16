@@ -770,6 +770,8 @@ paths:
           description: error
           schema:
             $ref: '#/definitions/UniversalDTO'
+      security:
+      - BearerAuth: []
       summary: User logout
       tags:
       - User

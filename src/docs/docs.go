@@ -1006,6 +1006,11 @@ const docTemplate = `{
         },
         "/users/logout": {
             "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
                 "description": "User logout by system and mark token as revoked",
                 "consumes": [
                     "application/x-www-form-urlencoded"

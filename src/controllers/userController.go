@@ -194,6 +194,7 @@ func (c Controller) UserLoginEndpoint(response http.ResponseWriter, request *htt
 // @Failure      400  {object}  models.UniversalDTO "error"
 // @Failure      404  {object}  models.UniversalDTO "error"
 // @Failure      500  {object}  models.UniversalDTO "error"
+// @Security BearerAuth
 // @Router       /users/logout [post]
 func (c Controller) UserLogoutEndpoint(response http.ResponseWriter, request *http.Request) {
 	var errors models.Error
@@ -208,9 +209,7 @@ func (c Controller) UserLogoutEndpoint(response http.ResponseWriter, request *ht
 	}
 	refreshToken := request.PostFormValue("refresh_token")
 
-	if refreshToken != "" {
-		c.RC.Del(request.Context(), "refresh:"+refreshToken)
-	} else {
+	if refreshToken == "" {
 		errors.Code = 62
 		errors.Message = "Refresh token required"
 		middlewares.ErrorResponse(errors, response)
@@ -221,6 +220,12 @@ func (c Controller) UserLogoutEndpoint(response http.ResponseWriter, request *ht
 		jti, _ := claims["jti"].(string)
 		expFloat, _ := claims["exp"].(float64)
 		ttl := time.Until(time.Unix(int64(expFloat), 0))
+		key := "refresh:" + refreshToken
+		claimUserId := claims["user"].(map[string]interface{})["id"].(string)
+		userId, _ := c.RC.Get(request.Context(), key).Result()
+		if claimUserId == userId {
+			c.RC.Del(request.Context(), key)
+		}
 
 		if jti != "" && ttl > 0 {
 			c.RC.Set(request.Context(), "blacklist:"+jti, "revoked", ttl)

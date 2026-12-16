@@ -10,6 +10,7 @@ import (
 	"time"
 
 	jwt "github.com/golang-jwt/jwt/v4"
+	"github.com/google/uuid"
 	"github.com/redis/go-redis/v9"
 	"orlangur.link/services/mini.note/models"
 )
@@ -131,6 +132,7 @@ func GenerateJWT(ctx context.Context, rc *redis.Client, user models.User) (model
 	token := jwt.New(jwt.SigningMethodHS256)
 	claims := token.Claims.(jwt.MapClaims)
 
+	claims["jti"] = uuid.NewString()
 	claims["authorized"] = true
 	claims["user"] = user
 	claims["exp"] = expirationTime
